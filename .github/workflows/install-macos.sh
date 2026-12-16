@@ -4,10 +4,7 @@ set -x
 
 uv run python -c 'import sys; print(sys.version)'
 
-# pyinstaller needs to have the extensions built explicitely
-uv run python setup.py build_ext --inplace
-
-# for Macos Big Sur, the stable portaudio (19.6.0) makes Friture freeze on startup
+# For macOS Big Sur, the stable portaudio (19.6.0) makes Friture freeze on startup
 # install from a newer master commit instead
 # see: https://github.com/tlecomte/friture/issues/154
 PORTAUDIO_COMMIT=aa7a7902f1b79502633aeb88919657af46c84193
@@ -40,31 +37,33 @@ codesign -dv dist/friture.app
 export ARTIFACT_FILENAME=friture-$(uv run python -c 'import friture; print(friture.__version__)')-$(date +'%Y%m%d').dmg
 echo $ARTIFACT_FILENAME
 
-# macos has random hdiutil errors because of XProtectBehaviorService, retry a few times.
-# Reference: https://github.com/actions/runner-images/issues/7522#issuecomment-1556766641
-max_retries=30
-retry_delay_seconds=5
+# sanity check: a healthy Friture .app bundle is well under 200 MB.
+# A much larger result usually means a packaging step duplicated the Qt/Python
+# libs, so fail loudly rather than ship a bloated artifact.
+APP_BUNDLE_SIZE_BYTES=$(du -sk dist/friture.app | awk '{print $1}')
+echo "friture.app size: $APP_BUNDLE_SIZE_BYTES KB"
+if [ "$APP_BUNDLE_SIZE_BYTES" -gt 200000 ]; then
+    echo "ERROR: friture.app is unexpectedly large (>200MB); aborting."
+    exit 1
+fi
 
-for ((i=1; i<=max_retries; i++)); do
-    set +e  # Disable 'exit on error'
-    hdiutil create $ARTIFACT_FILENAME -volname "Friture" -fs HFS+ -srcfolder dist/friture.app
-    status=$?
-    set -e  # Re-enable 'exit on error'
+# Build the DMG with a polished layout (icon positioning + a drop zone for
+# /Applications) using create-dmg.
+brew install create-dmg
 
-    if [ $status -eq 0 ]; then
-        echo "hdiutil create succeeded on attempt $i"
-        break
-    else
-        echo "hdiutil create failed on attempt $i"
-        if [ $i -lt $max_retries ]; then
-            echo "Retrying in $retry_delay_seconds seconds..."
-            sleep $retry_delay_seconds
-        else
-            echo "All attempts failed."
-            exit 1
-        fi
-    fi
-done
+create-dmg \
+    --volname "Friture" \
+    --window-pos 200 122 \
+    --window-size 600 400 \
+    --icon-size 100 \
+    --hide-extension "friture.app" \
+    --icon "friture.app" 150 190 \
+    --app-drop-link 450 190 \
+    --background "installer/dmg-background.png" \
+    --hdiutil-retries 30 \
+    --no-internet-enable \
+    "$ARTIFACT_FILENAME" \
+    dist/friture.app
 
 du -hs dist/friture.app
-du -hs $ARTIFACT_FILENAME
+du -hs "$ARTIFACT_FILENAME"

@@ -17,7 +17,6 @@ authors = [
 keywords = ["audio", "spectrum", "spectrogram"]
 classifiers=[
     "Programming Language :: Python",
-    "Programming Language :: Cython",
     "Development Status :: 4 - Beta",
     "Environment :: MacOS X",
     "Environment :: Win32 (MS Windows)",
@@ -71,11 +70,11 @@ python_files = ["test_*.py"]
 [tool.setuptools]
 packages=[
     "friture",
+    "friture.data",
     "friture.playback",
     "friture.plotting",
     "friture.generators",
     "friture.signal",
-    "friture_extensions"
 ]
 
 [tool.setuptools.data-files]
