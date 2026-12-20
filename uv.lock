@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -200,20 +200,20 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "docutils", specifier = "==0.23" },
-    { name = "numpy", specifier = "==2.4.6" },
-    { name = "platformdirs", specifier = "==4.11.1" },
-    { name = "pyinstaller", specifier = "==6.21.0" },
+    { name = "docutils" },
+    { name = "numpy" },
+    { name = "platformdirs" },
+    { name = "pyinstaller" },
     { name = "pyqt6" },
-    { name = "pyrr", specifier = "==0.10.3" },
-    { name = "rtmixer", specifier = "==0.1.7" },
-    { name = "sounddevice", specifier = "==0.5.5" },
+    { name = "pyrr" },
+    { name = "rtmixer" },
+    { name = "sounddevice" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "mypy", specifier = "==2.3.0" },
-    { name = "pytest", specifier = ">=8.0" },
+    { name = "mypy" },
+    { name = "pytest" },
 ]
 
 [[package]]
