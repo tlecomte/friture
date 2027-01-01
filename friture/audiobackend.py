@@ -135,21 +135,13 @@ class __AudioBackend(QtCore.QObject):
     # method
     def get_readable_devices_list(self):
         input_devices = self.get_input_devices()
-
-        raw_devices = sounddevice.query_devices()
-
-        try:
-            default_input_device = sounddevice.query_devices(kind='input')
-            default_input_device['index'] = raw_devices.index(default_input_device)
-        except sounddevice.PortAudioError as err:
-            self.logger.warning(f"Failed to query the default input device: {err}")
-            default_input_device = None
+        default_index = self.get_default_input_device()
 
         devices_list = []
         for device in input_devices:
             api = sounddevice.query_hostapis(device['hostapi'])['name']
 
-            if default_input_device is not None and device['index'] == default_input_device['index']:
+            if device['index'] == default_index:
                 extra_info = ' (default)'
             else:
                 extra_info = ''
@@ -165,27 +157,13 @@ class __AudioBackend(QtCore.QObject):
     # method
     def get_readable_output_devices_list(self):
         output_devices = self.get_output_devices()
-
-        # if there are no output devices at all,
-        # sounddevice.query_devices(kind='output') raises PortAudioError ("Error
-        # querying device -1").
-        # Degrade to an empty list.
-        if len(output_devices) == 0:
-            return []
-
-        raw_devices = sounddevice.query_devices()
-        try:
-            default_output_device = sounddevice.query_devices(kind='output')
-            default_output_device['index'] = raw_devices.index(default_output_device)
-        except sounddevice.PortAudioError as err:
-            self.logger.warning(f"No default output device available: {err}")
-            default_output_device = None
+        default_index = self.get_default_output_device()
 
         devices_list = []
         for device in output_devices:
             api = sounddevice.query_hostapis(device['hostapi'])['name']
 
-            if default_output_device is not None and device['index'] == default_output_device['index']:
+            if device['index'] == default_index:
                 extra_info = ' (default)'
             else:
                 extra_info = ''
@@ -216,68 +194,31 @@ class __AudioBackend(QtCore.QObject):
 
         return index
 
-    # method
-    # returns a list of input devices index, starting with the system default
+    def _query_devices(self):
+        try:
+            return sounddevice.query_devices()
+        except UnicodeDecodeError:
+            # One undecodable name aborts the whole query. Host APIs expose
+            # the PortAudio indices without having to decode device names.
+            indices = [i for api in sounddevice.query_hostapis() for i in api['devices']]
+
+        devices = []
+        for index in sorted(indices):
+            try:
+                devices.append(sounddevice.query_devices(index))
+            except UnicodeDecodeError as err:
+                self.logger.warning(f"Skipping audio device {index} with undecodable name: {err}")
+        return devices
+
     def get_input_devices(self):
-        devices = sounddevice.query_devices()
+        devices = [d for d in self._query_devices() if d['max_input_channels'] > 0]
+        default_index = self.get_default_input_device()
+        return sorted(devices, key=lambda d: d['index'] != default_index)
 
-        # early exit if there is no input device. Otherwise query_devices(kind='input') fails
-        input_devices = [device for device in devices if device['max_input_channels'] > 0]
-
-        if len(input_devices) == 0:
-            return []
-
-        try:
-            default_input_device = sounddevice.query_devices(kind='input')
-        except sounddevice.PortAudioError as err:
-            self.logger.exception(f"Failed to query the default input device: {err}")
-            default_input_device = None
-
-        input_devices = []
-        if default_input_device is not None:
-            # start by the default input device
-            default_input_device['index'] = devices.index(default_input_device)
-            input_devices += [default_input_device]
-
-        for device in devices:
-            # select only the input devices by looking at the number of input channels
-            if device['max_input_channels'] > 0:
-                device['index'] = devices.index(device)
-                # default input device has already been inserted
-                if default_input_device is not None and device['index'] != default_input_device['index']:
-                    input_devices += [device]
-
-        return input_devices
-
-    # method
-    # returns a list of output devices index, starting with the system default
     def get_output_devices(self):
-        devices = sounddevice.query_devices()
-
-        # sounddevice.query_devices(kind='output') raises PortAudioError when
-        # there is no default output device.
-        # Degrade gracefully instead.
-        try:
-            default_output_device = sounddevice.query_devices(kind='output')
-        except sounddevice.PortAudioError as err:
-            self.logger.warning(f"No default output device available: {err}")
-            default_output_device = None
-
-        output_devices = []
-        if default_output_device is not None:
-            # start by the default output device
-            default_output_device['index'] = devices.index(default_output_device)
-            output_devices += [default_output_device]
-
-        for device in devices:
-            # select only the output devices by looking at the number of output channels
-            if device['max_output_channels'] > 0:
-                device['index'] = devices.index(device)
-                # default output device has already been inserted
-                if default_output_device is not None and device['index'] != default_output_device['index']:
-                    output_devices += [device]
-
-        return output_devices
+        devices = [d for d in self._query_devices() if d['max_output_channels'] > 0]
+        default_index = self.get_default_output_device()
+        return sorted(devices, key=lambda d: d['index'] != default_index)
 
     # method.
     # The index parameter is the index in the self.input_devices list of devices !
